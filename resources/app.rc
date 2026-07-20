@@ -1,0 +1,24 @@
+IDI_ICON1 ICON "replayer.ico"
+
+1 VERSIONINFO
+FILEVERSION     1,0,0,0
+PRODUCTVERSION  1,0,0,0
+BEGIN
+  BLOCK "StringFileInfo"
+  BEGIN
+    BLOCK "040904E4"
+    BEGIN
+      VALUE "CompanyName",      "RePlayer"
+      VALUE "FileDescription",  "RePlayer Media Player"
+      VALUE "FileVersion",      "1.0.0.0"
+      VALUE "ProductName",      "RePlayer"
+      VALUE "ProductVersion",   "1.0.0.0"
+      VALUE "OriginalFilename", "RePlayer.exe"
+      VALUE "LegalCopyright",   "Copyright (C) 2026 RePlayer"
+    END
+  END
+  BLOCK "VarFileInfo"
+  BEGIN
+    VALUE "Translation", 0x409, 1252
+  END
+END
