@@ -1,0 +1,166 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>RePlayer — Modern medya oynatıcı</title>
+<meta name="description" content="C++20, Qt 6 ve libmpv ile yazılmış native medya oynatıcı.">
+<style>
+  :root {
+    --bg: #050505;
+    --panel: #0D0D0D;
+    --text: #FFFFFF;
+    --muted: #8A8A8A;
+    --line: #1E1E1E;
+    --accent: #00FF66;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: "SF Pro Text", -apple-system, "Segoe UI", system-ui, sans-serif;
+    line-height: 1.6;
+    -webkit-font-smoothing: antialiased;
+  }
+  .wrap { max-width: 760px; margin: 0 auto; padding: 0 24px; }
+  header { padding: 88px 0 56px; text-align: center; }
+  .logo {
+    width: 64px; height: 64px; margin: 0 auto 28px;
+    background: var(--panel); border-radius: 16px;
+    display: flex; align-items: center; justify-content: center;
+  }
+  .logo svg { width: 30px; height: 30px; }
+  h1 { font-size: 44px; letter-spacing: -0.02em; font-weight: 650; }
+  .tagline { color: var(--muted); font-size: 18px; margin-top: 14px; }
+  .stack {
+    margin-top: 20px; font-size: 13px; color: var(--muted);
+    font-family: ui-monospace, "SF Mono", Menlo, monospace;
+  }
+
+  .download { text-align: center; padding: 8px 0 12px; }
+  .btn {
+    display: inline-block; background: var(--accent); color: #000;
+    text-decoration: none; font-weight: 650; font-size: 16px;
+    padding: 15px 34px; border-radius: 10px;
+    transition: transform .12s ease, filter .12s ease;
+  }
+  .btn:hover { filter: brightness(1.08); transform: translateY(-1px); }
+  .meta { color: var(--muted); font-size: 13px; margin-top: 14px; }
+
+  section { padding: 40px 0; border-top: 1px solid var(--line); margin-top: 48px; }
+  h2 { font-size: 15px; text-transform: uppercase; letter-spacing: .08em;
+       color: var(--muted); font-weight: 600; margin-bottom: 20px; }
+
+  .notice {
+    background: var(--panel); border: 1px solid var(--line);
+    border-left: 3px solid var(--accent);
+    border-radius: 10px; padding: 20px 22px; margin-bottom: 16px;
+  }
+  .notice h3 { font-size: 16px; font-weight: 600; margin-bottom: 8px; }
+  .notice p { color: var(--muted); font-size: 15px; }
+  code {
+    background: #161616; border: 1px solid var(--line); border-radius: 5px;
+    padding: 2px 7px; font-family: ui-monospace, "SF Mono", Menlo, monospace;
+    font-size: 13px; color: var(--accent);
+  }
+
+  ul.features { list-style: none; display: grid; gap: 12px; }
+  ul.features li { color: var(--muted); font-size: 15px; padding-left: 22px; position: relative; }
+  ul.features li::before {
+    content: ""; position: absolute; left: 0; top: 10px;
+    width: 6px; height: 6px; border-radius: 50%; background: var(--accent);
+  }
+  ul.features b { color: var(--text); font-weight: 600; }
+
+  table { width: 100%; border-collapse: collapse; font-size: 15px; }
+  td { padding: 11px 0; border-bottom: 1px solid var(--line); color: var(--muted); }
+  td:first-child { color: var(--text); width: 42%; }
+  tr:last-child td { border-bottom: none; }
+
+  footer { padding: 40px 0 64px; color: #5A5A5A; font-size: 13px; text-align: center;
+           border-top: 1px solid var(--line); margin-top: 48px; }
+
+  @media (max-width: 600px) {
+    header { padding: 56px 0 40px; }
+    h1 { font-size: 32px; }
+    .tagline { font-size: 16px; }
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <header>
+    <div class="logo">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5l12 7-12 7z" fill="#00FF66"/></svg>
+    </div>
+    <h1>RePlayer</h1>
+    <p class="tagline">PotPlayer'ın gücü, VLC'nin uyumluluğu, Apple TV'nin sadeliği.</p>
+    <p class="stack">C++20 · Qt 6 · libmpv · native — Electron yok</p>
+  </header>
+
+  <div class="download">
+    <a class="btn" href="/RePlayer-macos.dmg" download>macOS için indir · 88 MB</a>
+    <p class="meta">Sürüm 1.0.0 · Intel Mac · Windows sürümü hazırlanıyor</p>
+  </div>
+
+  <section>
+    <h2>İndirmeden önce</h2>
+
+    <div class="notice">
+      <h3>İmzasız uygulama</h3>
+      <p>Paket Apple tarafından imzalanmadığı için ilk açılışta macOS engelleyecek.
+         Uygulamaya <b>sağ tıklayıp "Aç"</b> deyip onaylaman gerekiyor; çift tıklamak
+         çalışmaz.</p>
+    </div>
+
+    <div class="notice">
+      <h3>Intel Mac için derlendi</h3>
+      <p>Apple Silicon (M1/M2/M3/M4) Mac'lerde Rosetta üzerinden çalışır. Native
+         Apple Silicon sürümü henüz yok.</p>
+    </div>
+  </section>
+
+  <section>
+    <h2>Neler var</h2>
+    <ul class="features">
+      <li><b>Her format</b> — MKV, MP4, AVI, MOV, WEBM, FLV, TS ve FFmpeg'in
+          desteklediği her şey; ses tarafında MP3, FLAC, AAC, DTS, AC3</li>
+      <li><b>Donanım hızlandırma</b> — VideoToolbox, D3D11VA, NVDEC, QuickSync;
+          otomatik algılama ve yazılıma geri düşme</li>
+      <li><b>Otomatik klasör playlist'i</b> — dosya açınca klasör taranır, doğal
+          sırayla liste kurulur, klasör izlenir; elle dosya ekleyip sıralayabilirsin</li>
+      <li><b>Altyazı</b> — SRT, ASS, SSA, VTT; otomatik yükleme, sürükle-bırak,
+          gecikme, yazı tipi, konum, kontur ve gölge ayarı</li>
+      <li><b>Movie Audio Mode</b> — patlamaları kısıp diyaloğu netleştirir,
+          tek tuşla (M)</li>
+      <li><b>Kaldığın yerden devam</b> — her dosyanın konumu hatırlanır</li>
+      <li><b>Sade arayüz</b> — oynatma kontrolleri ortada, dosya geçişi için
+          videonun iki kenarında ok; hız, ses modu ve ayarlar menüde</li>
+      <li><b>Tema</b> — vurgu rengi anında değişir, beş hazır renk ve özel seçici</li>
+      <li><b>0.1x–10x hız</b> — ses perdesi düzeltmeli; kare kare ileri/geri</li>
+    </ul>
+  </section>
+
+  <section>
+    <h2>Kısayollar</h2>
+    <table>
+      <tr><td>Space</td><td>Oynat / duraklat</td></tr>
+      <tr><td>← / →</td><td>5 sn geri / ileri</td></tr>
+      <tr><td>↑ / ↓</td><td>Ses ±5</td></tr>
+      <tr><td>N / P</td><td>Sonraki / önceki dosya</td></tr>
+      <tr><td>, / .</td><td>Kare geri / ileri</td></tr>
+      <tr><td>S</td><td>Ekran görüntüsü</td></tr>
+      <tr><td>F</td><td>Tam ekran</td></tr>
+      <tr><td>M</td><td>Movie Audio Mode</td></tr>
+      <tr><td>L</td><td>Kenar çubuğu</td></tr>
+    </table>
+  </section>
+
+  <footer>
+    RePlayer 1.0.0 · libmpv ve FFmpeg bileşenleri kendi lisanslarına (LGPL/GPL) tabidir
+  </footer>
+
+</div>
+</body>
+</html>

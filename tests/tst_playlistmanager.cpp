@@ -15,6 +15,10 @@ private slots:
     void supportedFileDetection();
     void buildFromFileSelectsTheOpenedFile();
     void nextAndPreviousWalkThePlaylist();
+    void addFilesAppendsAndSkipsDuplicates();
+    void addFilesRejectsUnsupportedTypes();
+    void removeAtKeepsTheSelectionOnItsFile();
+    void moveItemReordersAndKeepsSelection();
 
 private:
     static void touch(const QDir &dir, const QString &name)
@@ -109,6 +113,105 @@ void TestPlaylistManager::nextAndPreviousWalkThePlaylist()
     QCOMPARE(spy.count(), 1);
 
     QCOMPARE(QFileInfo(playlist.previous()).fileName(), QStringLiteral("a.mkv"));
+}
+
+void TestPlaylistManager::addFilesAppendsAndSkipsDuplicates()
+{
+    QTemporaryDir tmp;
+    QVERIFY(tmp.isValid());
+    const QDir dir(tmp.path());
+    touch(dir, QStringLiteral("a.mkv"));
+    touch(dir, QStringLiteral("b.mkv"));
+
+    PlaylistManager playlist;
+    playlist.buildFromFile(dir.filePath(QStringLiteral("a.mkv")));
+    QCOMPARE(playlist.count(), 2);
+    QVERIFY(!playlist.isUserModified());
+
+    // Adding something already present must not duplicate it.
+    playlist.addFiles({dir.filePath(QStringLiteral("a.mkv"))});
+    QCOMPARE(playlist.count(), 2);
+
+    QTemporaryDir other;
+    QVERIFY(other.isValid());
+    const QDir otherDir(other.path());
+    touch(otherDir, QStringLiteral("outsider.mp4"));
+
+    playlist.addFiles({otherDir.filePath(QStringLiteral("outsider.mp4"))});
+    QCOMPARE(playlist.count(), 3);
+    QVERIFY(playlist.isUserModified());
+    QCOMPARE(QFileInfo(playlist.fileAt(2)).fileName(),
+             QStringLiteral("outsider.mp4"));
+}
+
+void TestPlaylistManager::addFilesRejectsUnsupportedTypes()
+{
+    QTemporaryDir tmp;
+    QVERIFY(tmp.isValid());
+    const QDir dir(tmp.path());
+    touch(dir, QStringLiteral("a.mkv"));
+    touch(dir, QStringLiteral("notes.txt"));
+
+    PlaylistManager playlist;
+    playlist.buildFromFile(dir.filePath(QStringLiteral("a.mkv")));
+    playlist.addFiles({dir.filePath(QStringLiteral("notes.txt"))});
+
+    QCOMPARE(playlist.count(), 1);
+}
+
+void TestPlaylistManager::removeAtKeepsTheSelectionOnItsFile()
+{
+    QTemporaryDir tmp;
+    QVERIFY(tmp.isValid());
+    const QDir dir(tmp.path());
+    touch(dir, QStringLiteral("1.mkv"));
+    touch(dir, QStringLiteral("2.mkv"));
+    touch(dir, QStringLiteral("3.mkv"));
+
+    PlaylistManager playlist;
+    playlist.buildFromFile(dir.filePath(QStringLiteral("3.mkv")));
+    QCOMPARE(playlist.currentIndex(), 2);
+
+    // Dropping an earlier entry shifts the playing file up a row.
+    playlist.removeAt(0);
+    QCOMPARE(playlist.count(), 2);
+    QCOMPARE(playlist.currentIndex(), 1);
+    QCOMPARE(QFileInfo(playlist.currentFile()).fileName(),
+             QStringLiteral("3.mkv"));
+
+    // Dropping the playing entry leaves nothing selected.
+    playlist.removeAt(1);
+    QCOMPARE(playlist.currentIndex(), -1);
+}
+
+void TestPlaylistManager::moveItemReordersAndKeepsSelection()
+{
+    QTemporaryDir tmp;
+    QVERIFY(tmp.isValid());
+    const QDir dir(tmp.path());
+    touch(dir, QStringLiteral("1.mkv"));
+    touch(dir, QStringLiteral("2.mkv"));
+    touch(dir, QStringLiteral("3.mkv"));
+
+    PlaylistManager playlist;
+    playlist.buildFromFile(dir.filePath(QStringLiteral("1.mkv")));
+    QCOMPARE(playlist.currentIndex(), 0);
+
+    // Move the playing file to the end: the selection follows it.
+    playlist.moveItem(0, 2);
+    QCOMPARE(QFileInfo(playlist.fileAt(2)).fileName(), QStringLiteral("1.mkv"));
+    QCOMPARE(playlist.currentIndex(), 2);
+
+    // And back upwards.
+    playlist.moveItem(2, 0);
+    QCOMPARE(QFileInfo(playlist.fileAt(0)).fileName(), QStringLiteral("1.mkv"));
+    QCOMPARE(playlist.currentIndex(), 0);
+
+    // Out-of-range moves are no-ops rather than crashes.
+    playlist.moveItem(0, 99);
+    playlist.moveItem(-1, 0);
+    QCOMPARE(playlist.count(), 3);
+    QCOMPARE(QFileInfo(playlist.fileAt(0)).fileName(), QStringLiteral("1.mkv"));
 }
 
 QTEST_MAIN(TestPlaylistManager)

@@ -10,7 +10,7 @@
 #include "TTS/TtsManager.h"
 #include "Theme/ThemeManager.h"
 #include "UI/ControlBar.h"
-#include "UI/PlaylistSidebar.h"
+#include "UI/Sidebar.h"
 #include "UI/SettingsDialog.h"
 #include "UI/TitleBar.h"
 
@@ -21,11 +21,15 @@
 #include <QDropEvent>
 #include <QFileDialog>
 #include <QFileInfo>
+#include <QGraphicsOpacityEffect>
 #include <QHBoxLayout>
 #include <QMimeData>
+#include <QMenu>
 #include <QMouseEvent>
+#include <QPropertyAnimation>
 #include <QShortcut>
 #include <QTimer>
+#include <QToolButton>
 #include <QVBoxLayout>
 
 #ifdef Q_OS_WIN
@@ -90,7 +94,7 @@ void MainWindow::setupUi()
     m_video = new VideoWidget(m_engine, central);
     contentRow->addWidget(m_video, 1);
 
-    m_sidebar = new PlaylistSidebar(m_playlist, central);
+    m_sidebar = new Sidebar(m_playlist, m_engine, m_settings, central);
     contentRow->addWidget(m_sidebar);
 
     rootLayout->addLayout(contentRow, 1);
@@ -100,11 +104,30 @@ void MainWindow::setupUi()
 
     setCentralWidget(central);
 
+    setupNavOverlay();
+
     // Auto-hide timer for cursor/controls in fullscreen.
     m_hideTimer = new QTimer(this);
     m_hideTimer->setInterval(kCursorHideDelayMs);
     m_hideTimer->setSingleShot(true);
     connect(m_hideTimer, &QTimer::timeout, this, &MainWindow::hideControlsIfIdle);
+
+    // Smooth fade for the auto-hiding controls (PRD: no hard cuts). The effect
+    // sits on the control bar only - never on the video widget, since an
+    // opacity effect on a QOpenGLWidget forces a slow software composite.
+    m_controlsOpacity = new QGraphicsOpacityEffect(m_controls);
+    m_controlsOpacity->setOpacity(1.0);
+    m_controls->setGraphicsEffect(m_controlsOpacity);
+
+    m_controlsFade = new QPropertyAnimation(m_controlsOpacity, "opacity", this);
+    m_controlsFade->setDuration(220);
+    m_controlsFade->setEasingCurve(QEasingCurve::InOutQuad);
+    connect(m_controlsFade, &QPropertyAnimation::finished, this, [this] {
+        if (qFuzzyIsNull(m_controlsOpacity->opacity())) {
+            m_controls->setVisible(false);
+            updateNavOverlay();
+        }
+    });
 }
 
 void MainWindow::showEvent(QShowEvent *event)
@@ -179,32 +202,28 @@ void MainWindow::connectSignals()
     // Controls -> logic
     connect(m_controls, &ControlBar::playPauseClicked,
             m_engine, &PlaybackEngine::togglePause);
-    connect(m_controls, &ControlBar::stopClicked,
-            m_engine, &PlaybackEngine::stop);
     connect(m_controls, &ControlBar::previousClicked,
             m_playlist, &PlaylistManager::previous);
     connect(m_controls, &ControlBar::nextClicked,
             m_playlist, &PlaylistManager::next);
-    connect(m_controls, &ControlBar::frameBackClicked,
-            m_engine, &PlaybackEngine::frameStepBackward);
-    connect(m_controls, &ControlBar::frameForwardClicked,
-            m_engine, &PlaybackEngine::frameStepForward);
+    connect(m_controls, &ControlBar::seekBackClicked, this, [this] {
+        m_engine->seekRelative(-10.0);
+    });
+    connect(m_controls, &ControlBar::seekForwardClicked, this, [this] {
+        m_engine->seekRelative(10.0);
+    });
     connect(m_controls, &ControlBar::seekRequested,
             m_engine, &PlaybackEngine::seekAbsolute);
     connect(m_controls, &ControlBar::volumeRequested,
             m_audio, &AudioManager::setVolume);
     connect(m_controls, &ControlBar::muteToggled,
             m_audio, &AudioManager::toggleMute);
-    connect(m_controls, &ControlBar::speedRequested,
-            m_engine, &PlaybackEngine::setSpeed);
-    connect(m_controls, &ControlBar::movieAudioToggled,
-            m_audio, &AudioManager::toggleMovieAudioMode);
     connect(m_controls, &ControlBar::screenshotClicked,
             this, &MainWindow::takeScreenshot);
-    connect(m_controls, &ControlBar::playlistToggled,
-            m_sidebar, &PlaylistSidebar::toggle);
     connect(m_controls, &ControlBar::fullscreenToggled,
             this, &MainWindow::toggleFullscreen);
+    connect(m_controls, &ControlBar::menuRequested,
+            this, &MainWindow::showMainMenu);
     connect(m_controls, &ControlBar::subtitleClicked, this, [this] {
         const QString file = QFileDialog::getOpenFileName(
             this, tr("Load subtitle"), QString(),
@@ -212,15 +231,22 @@ void MainWindow::connectSignals()
         if (!file.isEmpty())
             m_subtitles->loadSubtitleFile(file);
     });
-    connect(m_controls, &ControlBar::settingsClicked, this, [this] {
-        SettingsDialog dialog(m_engine, m_subtitles, m_audio, m_tts,
-                              m_theme, m_settings, this);
-        dialog.exec();
-    });
 
     // Playlist -> playback
     connect(m_playlist, &PlaylistManager::playRequested,
             m_engine, &PlaybackEngine::loadFile);
+
+    // Library entry activated in the sidebar
+    connect(m_sidebar, &Sidebar::openFileRequested,
+            this, &MainWindow::openMedia);
+
+    // Resume where this file was last stopped.
+    connect(m_engine, &PlaybackEngine::fileLoaded, this,
+            [this](const QString &path) {
+                const double resume = m_settings->watchPosition(path);
+                if (resume > 0.0)
+                    m_engine->seekAbsolute(resume);
+            });
 
     // Video area interactions
     connect(m_video, &VideoWidget::doubleClicked,
@@ -229,6 +255,8 @@ void MainWindow::connectSignals()
             this, &MainWindow::onCursorActivity);
 
     // Title bar
+    connect(m_titleBar, &TitleBar::backClicked,
+            m_sidebar, &Sidebar::showLibrary);
     connect(m_titleBar, &TitleBar::minimizeClicked,
             this, &MainWindow::showMinimized);
     connect(m_titleBar, &TitleBar::maximizeClicked, this, [this] {
@@ -245,6 +273,7 @@ void MainWindow::openMedia(const QString &path)
     if (!PlaylistManager::isSupportedFile(path))
         return;
 
+    saveWatchPosition();   // for the file being replaced
     m_playlist->buildFromFile(path);
     m_engine->loadFile(path);
     m_settings->addRecentFile(path);
@@ -290,7 +319,7 @@ void MainWindow::toggleFullscreen()
         m_hideTimer->start();
     } else {
         showNormal();
-        m_controls->setVisible(true);
+        fadeControls(true);
         unsetCursor();
         m_hideTimer->stop();
     }
@@ -302,7 +331,7 @@ void MainWindow::onCursorActivity()
     if (!m_fullscreen)
         return;
 
-    m_controls->setVisible(true);
+    fadeControls(true);
     unsetCursor();
     m_hideTimer->start();
 }
@@ -312,8 +341,157 @@ void MainWindow::hideControlsIfIdle()
     if (!m_fullscreen)
         return;
 
-    m_controls->setVisible(false);
+    fadeControls(false);
     setCursor(Qt::BlankCursor);
+}
+
+void MainWindow::showMainMenu(const QPoint &globalPos)
+{
+    QMenu menu(this);
+
+    QAction *open = menu.addAction(tr("Open file..."));
+    open->setShortcut(QKeySequence::Open);
+    connect(open, &QAction::triggered, this, &MainWindow::openFileDialog);
+
+    QAction *sidebar = menu.addAction(tr("Playlist sidebar"));
+    sidebar->setShortcut(Qt::Key_L);
+    connect(sidebar, &QAction::triggered, m_sidebar, &Sidebar::toggle);
+
+    menu.addSeparator();
+
+    // Speed presets, per the PRD range of 0.1x to 10x.
+    QMenu *speed = menu.addMenu(tr("Playback speed"));
+    const double current = m_engine->getProperty(QStringLiteral("speed")).toDouble();
+    for (double value : {0.25, 0.5, 0.75, 1.0, 1.25, 1.5, 2.0, 3.0, 4.0, 5.0, 10.0}) {
+        QAction *action = speed->addAction(QStringLiteral("%1x").arg(value));
+        action->setCheckable(true);
+        action->setChecked(qFuzzyCompare(current, value));
+        connect(action, &QAction::triggered, this, [this, value] {
+            m_engine->setSpeed(value);
+        });
+    }
+
+    QAction *movieAudio = menu.addAction(tr("Movie Audio Mode"));
+    movieAudio->setCheckable(true);
+    movieAudio->setChecked(m_audio->movieAudioMode());
+    movieAudio->setShortcut(Qt::Key_M);
+    connect(movieAudio, &QAction::triggered,
+            m_audio, &AudioManager::toggleMovieAudioMode);
+
+    menu.addSeparator();
+
+    QAction *frameBack = menu.addAction(tr("Frame step backward"));
+    frameBack->setShortcut(Qt::Key_Comma);
+    connect(frameBack, &QAction::triggered,
+            m_engine, &PlaybackEngine::frameStepBackward);
+
+    QAction *frameForward = menu.addAction(tr("Frame step forward"));
+    frameForward->setShortcut(Qt::Key_Period);
+    connect(frameForward, &QAction::triggered,
+            m_engine, &PlaybackEngine::frameStepForward);
+
+    QAction *stop = menu.addAction(tr("Stop"));
+    connect(stop, &QAction::triggered, m_engine, &PlaybackEngine::stop);
+
+    menu.addSeparator();
+
+    QAction *settings = menu.addAction(tr("Settings..."));
+    connect(settings, &QAction::triggered, this, [this] {
+        SettingsDialog dialog(m_engine, m_subtitles, m_audio, m_tts,
+                              m_theme, m_settings, this);
+        dialog.exec();
+    });
+
+    menu.exec(globalPos);
+}
+
+void MainWindow::setupNavOverlay()
+{
+    // The arrows are children of the video widget so they sit on top of the
+    // picture and move with it; they are positioned by hand in
+    // updateNavOverlay() rather than by a layout.
+    const auto make = [this](const QString &icon, const QString &tip) {
+        auto *button = new QToolButton(m_video);
+        button->setObjectName(QStringLiteral("navButton"));
+        button->setIcon(QIcon(QStringLiteral(":/icons/%1.svg").arg(icon)));
+        button->setIconSize(QSize(26, 26));
+        button->setFixedSize(52, 52);
+        button->setToolTip(tip);
+        button->setCursor(Qt::PointingHandCursor);
+        button->setFocusPolicy(Qt::NoFocus);
+        button->hide();
+        return button;
+    };
+
+    m_prevOverlay = make(QStringLiteral("chevron-left"), tr("Previous file (P)"));
+    m_nextOverlay = make(QStringLiteral("chevron-right"), tr("Next file (N)"));
+
+    connect(m_prevOverlay, &QToolButton::clicked,
+            m_playlist, &PlaylistManager::previous);
+    connect(m_nextOverlay, &QToolButton::clicked,
+            m_playlist, &PlaylistManager::next);
+
+    // Follow the video area as the window resizes.
+    m_video->installEventFilter(this);
+
+    connect(m_playlist, &PlaylistManager::playlistChanged,
+            this, &MainWindow::updateNavOverlay);
+    connect(m_playlist, &PlaylistManager::currentIndexChanged,
+            this, [this] { updateNavOverlay(); });
+
+    updateNavOverlay();
+}
+
+void MainWindow::updateNavOverlay()
+{
+    if (!m_prevOverlay || !m_nextOverlay)
+        return;
+
+    constexpr int margin = 18;
+    const int y = (m_video->height() - m_prevOverlay->height()) / 2;
+
+    m_prevOverlay->move(margin, y);
+    m_nextOverlay->move(m_video->width() - m_nextOverlay->width() - margin, y);
+
+    // An arrow that cannot go anywhere is clutter, so it is hidden outright.
+    // In fullscreen the arrows come and go with the rest of the chrome.
+    const bool chromeVisible = m_controls->isVisible();
+    m_prevOverlay->setVisible(chromeVisible && m_playlist->hasPrevious());
+    m_nextOverlay->setVisible(chromeVisible && m_playlist->hasNext());
+    m_prevOverlay->raise();
+    m_nextOverlay->raise();
+}
+
+bool MainWindow::eventFilter(QObject *watched, QEvent *event)
+{
+    if (watched == m_video && event->type() == QEvent::Resize)
+        updateNavOverlay();
+    return QMainWindow::eventFilter(watched, event);
+}
+
+void MainWindow::fadeControls(bool visible)
+{
+    m_controlsFade->stop();
+    if (visible)
+        m_controls->setVisible(true);   // must be mapped before it can fade in
+    m_controlsFade->setStartValue(m_controlsOpacity->opacity());
+    m_controlsFade->setEndValue(visible ? 1.0 : 0.0);
+    m_controlsFade->start();
+    updateNavOverlay();
+}
+
+void MainWindow::saveWatchPosition()
+{
+    const QString file = m_engine->currentFile();
+    const double position = m_engine->position();
+    // Near the very start or the very end there is nothing worth resuming.
+    if (file.isEmpty() || position < 15.0)
+        return;
+    const double duration = m_engine->duration();
+    if (duration > 0.0 && position > duration - 15.0)
+        m_settings->setWatchPosition(file, 0.0);
+    else
+        m_settings->setWatchPosition(file, position);
 }
 
 // ---------------------------------------------------------------------------
@@ -340,6 +518,7 @@ void MainWindow::dropEvent(QDropEvent *event)
 
 void MainWindow::closeEvent(QCloseEvent *event)
 {
+    saveWatchPosition();
     m_engine->stop();
     QMainWindow::closeEvent(event);
 }

@@ -5,15 +5,17 @@
 class QToolButton;
 class QLabel;
 class QSlider;
-class QComboBox;
 class SeekBar;
 
 /**
- * Bottom control bar, matching the reference UI:
+ * Bottom control bar, matching the reference design:
  *
- *  [seek bar spanning full width]
- *  [prev][frame-][play][frame+][next]  time / duration ... [vol][speed]
- *  [movie-audio][subtitle][screenshot][playlist][settings][fullscreen]
+ *   00:42  [------------ seek ------------]  45:17
+ *   [menu][shot]   |< (-10) (play) (+10) >|   [subs][vol][full]
+ *
+ * The transport cluster is centred; secondary actions sit at the two edges.
+ * Playback speed, Movie Audio Mode and Settings live behind the menu button
+ * so the bar itself stays uncluttered.
  */
 class ControlBar : public QWidget
 {
@@ -33,36 +35,33 @@ public:
 
 signals:
     void playPauseClicked();
-    void stopClicked();
     void previousClicked();
     void nextClicked();
-    void frameBackClicked();
-    void frameForwardClicked();
+    void seekBackClicked();      // -10 s
+    void seekForwardClicked();   // +10 s
     void seekRequested(double seconds);
     void volumeRequested(int volume);
     void muteToggled();
-    void speedRequested(double speed);
-    void movieAudioToggled();
     void subtitleClicked();
     void screenshotClicked();
-    void playlistToggled();
-    void settingsClicked();
     void fullscreenToggled();
+    /** Menu button pressed; the window builds the menu at @p globalPos. */
+    void menuRequested(const QPoint &globalPos);
 
 private:
     QToolButton *makeButton(const QString &iconName, const QString &tooltip,
-                            bool checkable = false);
+                            int size = 22);
     static QString formatTime(double seconds);
 
     SeekBar *m_seekBar = nullptr;
-    QLabel *m_timeLabel = nullptr;
+    QLabel *m_elapsedLabel = nullptr;
+    QLabel *m_totalLabel = nullptr;
     QToolButton *m_playButton = nullptr;
-    QToolButton *m_muteButton = nullptr;
-    QToolButton *m_movieAudioButton = nullptr;
+    QToolButton *m_volumeButton = nullptr;
     QToolButton *m_fullscreenButton = nullptr;
     QSlider *m_volumeSlider = nullptr;
-    QComboBox *m_speedCombo = nullptr;
 
     double m_duration = 0.0;
     double m_position = 0.0;
+    bool m_muted = false;
 };

@@ -111,11 +111,8 @@ void PlaylistManager::buildFromFile(const QString &mediaFile)
     setCurrentIndex(index >= 0 ? index : 0);
 }
 
-void PlaylistManager::scanFolder(const QString &folder)
+QStringList PlaylistManager::scanFolderFiles(const QString &folder)
 {
-    beginResetModel();
-    m_files.clear();
-
     QDir dir(folder);
     QStringList filters;
     for (const QString &ext : supportedExtensions())
@@ -124,14 +121,125 @@ void PlaylistManager::scanFolder(const QString &folder)
     const QFileInfoList entries =
         dir.entryInfoList(filters, QDir::Files | QDir::Readable, QDir::Name);
 
-    m_files.reserve(entries.size());
+    QStringList files;
+    files.reserve(entries.size());
     for (const QFileInfo &entry : entries)
-        m_files << entry.absoluteFilePath();
+        files << entry.absoluteFilePath();
 
-    naturalSort(m_files);
+    naturalSort(files);
+    return files;
+}
 
+void PlaylistManager::scanFolder(const QString &folder)
+{
+    const QStringList found = scanFolderFiles(folder);
+
+    beginResetModel();
+    if (m_userModified) {
+        // The user owns the order now, so only append files that appeared on
+        // disk since the last scan and were not deliberately removed.
+        for (const QString &path : found) {
+            if (!m_files.contains(path) && !m_removed.contains(path))
+                m_files << path;
+        }
+    } else {
+        m_files.clear();
+        for (const QString &path : found) {
+            if (!m_removed.contains(path))
+                m_files << path;
+        }
+    }
     endResetModel();
     emit playlistChanged();
+}
+
+// ---------------------------------------------------------------------------
+// Manual editing
+// ---------------------------------------------------------------------------
+void PlaylistManager::addFiles(const QStringList &paths)
+{
+    QStringList accepted;
+    for (const QString &path : paths) {
+        const QString absolute = QFileInfo(path).absoluteFilePath();
+        if (!isSupportedFile(absolute) || m_files.contains(absolute)
+            || accepted.contains(absolute))
+            continue;
+        accepted << absolute;
+    }
+    if (accepted.isEmpty())
+        return;
+
+    m_userModified = true;
+    // Re-adding something previously removed should stick.
+    for (const QString &path : accepted)
+        m_removed.remove(path);
+
+    beginInsertRows({}, int(m_files.size()),
+                    int(m_files.size() + accepted.size()) - 1);
+    m_files += accepted;
+    endInsertRows();
+
+    emit playlistChanged();
+}
+
+void PlaylistManager::addFolder(const QString &folder)
+{
+    addFiles(scanFolderFiles(folder));
+}
+
+void PlaylistManager::removeAt(int index)
+{
+    if (index < 0 || index >= m_files.size())
+        return;
+
+    m_userModified = true;
+    const QString removedPath = m_files.at(index);
+    const QString playing = currentFile();
+
+    beginRemoveRows({}, index, index);
+    m_files.removeAt(index);
+    m_removed.insert(removedPath);
+    endRemoveRows();
+
+    // Removing the entry that is playing leaves nothing selected; otherwise
+    // the selection follows the file it was on.
+    if (removedPath == playing) {
+        m_currentIndex = -1;
+        emit currentIndexChanged(m_currentIndex);
+    } else {
+        m_currentIndex = int(m_files.indexOf(playing));
+        emit currentIndexChanged(m_currentIndex);
+    }
+    emit playlistChanged();
+}
+
+void PlaylistManager::moveItem(int from, int to)
+{
+    if (from == to || from < 0 || from >= m_files.size()
+        || to < 0 || to >= m_files.size())
+        return;
+
+    m_userModified = true;
+    const QString playing = currentFile();
+
+    // beginMoveRows wants the destination in pre-move coordinates, which is
+    // one past the target when moving an item downwards.
+    const int destination = to > from ? to + 1 : to;
+    beginMoveRows({}, from, from, {}, destination);
+    m_files.move(from, to);
+    endMoveRows();
+
+    reselect(playing);
+    emit playlistChanged();
+}
+
+void PlaylistManager::reselect(const QString &path)
+{
+    const int index = path.isEmpty() ? -1 : int(m_files.indexOf(path));
+    if (index == m_currentIndex)
+        return;
+    m_currentIndex = index;
+    emit currentIndexChanged(m_currentIndex);
 }
 
 void PlaylistManager::onDirectoryChanged(const QString &path)
@@ -148,8 +256,7 @@ void PlaylistManager::onDirectoryChanged(const QString &path)
         m_watcher.addPath(m_folder);
 
     // Keep the currently playing file selected after a refresh.
-    m_currentIndex = int(m_files.indexOf(current));
-    emit currentIndexChanged(m_currentIndex);
+    reselect(current);
 }
 
 QString PlaylistManager::currentFile() const
@@ -225,6 +332,8 @@ void PlaylistManager::clear()
     beginResetModel();
     m_files.clear();
     m_currentIndex = -1;
+    m_removed.clear();
+    m_userModified = false;
     if (!m_folder.isEmpty()) {
         m_watcher.removePath(m_folder);
         m_folder.clear();

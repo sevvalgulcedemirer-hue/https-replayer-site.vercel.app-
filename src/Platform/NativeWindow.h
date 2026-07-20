@@ -1,6 +1,7 @@
 #pragma once
 
-#include <QtGlobal>
+// qnamespace.h, not QtGlobal: the Qt:: enums (Qt::Edges) live here.
+#include <QtCore/qnamespace.h>
 
 class QWidget;
 

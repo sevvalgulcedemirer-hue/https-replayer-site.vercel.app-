@@ -47,11 +47,12 @@ src/Settings/Settings.*     Injectable QSettings wrapper (INI, per-user)
 src/Theme/ThemeManager.*    Generates app-wide QSS; instant accent switching
 src/Platform/NativeWindow.* Per-platform window chrome, drag and resize
 src/UI/MainWindow.*         Borderless window; fullscreen auto-hide controls
-src/UI/{ControlBar,SeekBar,TitleBar,PlaylistSidebar,SettingsDialog}.*
+src/UI/{ControlBar,SeekBar,TitleBar,Sidebar,SettingsDialog}.*
 src/WindowsIntegration/FileAssociations.*  HKCU runtime registration
 resources/                  resources.qrc, SVG icons, replayer.ico, app.rc
 installer/RePlayer.iss      Inno Setup script (file assoc, shortcuts, uninstall)
 tests/                      Qt Test suite (PlaylistManager, Settings)
+.github/workflows/release.yml  Tagged build -> Windows installer + macOS dmg
 docs/PRD.md                 Full product requirements — treat as the spec
 ```
 
@@ -123,22 +124,36 @@ Implemented:
   auto-hide controls + cursor, keyboard shortcuts per PRD
 - Windows integration: runtime HKCU associations + Inno Setup installer with
   associations, shortcuts, uninstall
+- Sidebar with four tabs: Playlist, Audio tracks, Subtitle tracks (with an
+  explicit Off entry), and Library (recent files + pinned favorites)
+- Media library: recent files, pin/unpin favorites, per-file resume position
+- Manual playlist editing: add files/folder, remove, reorder. Once the user
+  edits by hand the folder watcher stops re-sorting and only appends newly
+  appeared files, so manual order and removals survive a rescan
+  (`PlaylistManager::isUserModified()`)
+- Controls fade in and out instead of cutting (QGraphicsOpacityEffect)
+- Reference-matched control bar: transport centred, menu + screenshot on the
+  left, subtitles/volume/fullscreen on the right, elapsed and total flanking
+  the seek bar. Speed, Movie Audio Mode, frame stepping, stop and Settings
+  moved behind the menu button so the bar stays sparse
+- Previous/next file as circular arrows floating over the video edges,
+  vertically centred; hidden when there is nowhere to go, and they fade with
+  the rest of the chrome in fullscreen
+- Title bar carries only a back chevron (opens the Library) and the window
+  buttons; the file name goes to the window title instead
+- Subtitle drop shadow alongside the outline control
 - Qt Test suite for PlaylistManager natural sort/navigation and Settings
   defaults, persistence and recent-file capping
 
 ## Remaining roadmap (pick up from here)
 
-- [ ] Media library UI (recent files/history/favorites — persistence exists in
-      `Settings::recentFiles`, needs a home/launcher view)
-- [ ] Audio/subtitle track pickers in the sidebar (data available via
-      `PlaybackEngine::audioTracks()/subtitleTracks()`; add tabs to sidebar)
 - [ ] Thumbnail seek preview on the seek bar
 - [ ] HDR passthrough validation on real HDR displays
 - [ ] Taskbar thumbnail buttons + progress (ITaskbarList3)
-- [ ] macOS/Linux packaging: `.app` bundle with Info.plist document types,
-      macdeployqt, and a `.desktop` file + AppImage for Linux
-- [ ] CI: GitHub Actions matrix build (windows-latest, macos-latest,
-      ubuntu-latest) with Qt + libmpv cache, running ctest
+- [ ] Linux packaging: `.desktop` file + AppImage
+- [ ] Info.plist document types so macOS offers RePlayer in "Open With"
+- [ ] Verify `.github/workflows/release.yml` on a real tag push - it has never
+      been executed, so treat the first run as a debugging session
 - [ ] Release optimization pass (LTO, startup profiling < 2 s target)
 
 ## Definition of done for any task

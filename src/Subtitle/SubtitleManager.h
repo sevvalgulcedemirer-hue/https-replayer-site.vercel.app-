@@ -30,6 +30,7 @@ public:
     int opacity() const { return m_opacity; }
     double delay() const { return m_delay; }
     double outlineSize() const { return m_outline; }
+    double shadowOffset() const { return m_shadow; }
     QString fontFamily() const { return m_fontFamily; }
 
 public slots:
@@ -40,6 +41,7 @@ public slots:
     void setOpacity(int percent);      // 0..100
     void setDelay(double seconds);
     void setOutlineSize(double size);
+    void setShadowOffset(double offset);   // 0..10, 0 disables the shadow
 
 signals:
     void delayChanged(double seconds);
@@ -56,4 +58,5 @@ private:
     int m_opacity = 100;
     double m_delay = 0.0;
     double m_outline = 3.0;
+    double m_shadow = 0.0;
 };

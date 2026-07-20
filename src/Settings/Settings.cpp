@@ -1,5 +1,6 @@
 #include "Settings.h"
 
+#include <QCryptographicHash>
 #include <QStandardPaths>
 
 namespace {
@@ -99,4 +100,50 @@ void Settings::addRecentFile(const QString &path)
 void Settings::clearRecentFiles()
 {
     setValue(QStringLiteral("library/recentFiles"), QStringList());
+}
+
+QStringList Settings::favorites() const
+{
+    return value(QStringLiteral("library/favorites")).toStringList();
+}
+
+bool Settings::isFavorite(const QString &path) const
+{
+    return favorites().contains(path);
+}
+
+void Settings::setFavorite(const QString &path, bool favorite)
+{
+    QStringList pinned = favorites();
+    if (favorite) {
+        if (pinned.contains(path))
+            return;
+        pinned.prepend(path);
+    } else if (!pinned.removeOne(path)) {
+        return;
+    }
+    setValue(QStringLiteral("library/favorites"), pinned);
+}
+
+namespace {
+/**
+ * File paths contain '/' and '\', which QSettings would turn into group
+ * separators, so they are hashed into a flat, stable key instead.
+ */
+QString watchKey(const QString &path)
+{
+    const QByteArray digest = QCryptographicHash::hash(
+        path.toUtf8(), QCryptographicHash::Sha1).toHex();
+    return QStringLiteral("library/watched/") + QString::fromLatin1(digest);
+}
+} // namespace
+
+double Settings::watchPosition(const QString &path) const
+{
+    return value(watchKey(path), 0.0).toDouble();
+}
+
+void Settings::setWatchPosition(const QString &path, double seconds)
+{
+    setValue(watchKey(path), seconds);
 }

@@ -30,7 +30,14 @@ Windows is the primary platform; macOS and Linux build from the same sources.
   range compression + dialogue enhancement + smart normalization)
 - Theme: `#050505` background, `#0D0D0D` panels, `#00FF66` default accent —
   green/blue/purple/red/yellow presets plus a custom picker, applied instantly
-- Borderless window with rounded corners; controls auto-hide in fullscreen
+- Collapsible sidebar with four tabs: playlist, audio tracks, subtitle tracks
+  and a library of recent files with pinnable favorites
+- Playlist editing: add files or a whole folder, remove entries (Delete key or
+  right-click), reorder up/down — manual changes survive folder auto-refresh
+- Resumes each file where you left off
+- Borderless window with rounded corners; controls fade out in fullscreen
+- Minimal control bar: transport centred, next/previous as arrows on the video
+  edges, secondary actions behind a menu button
 - Windows integration: file associations, Open With, Start menu, desktop
   shortcut, `RePlayerSetup.exe` via Inno Setup
 
@@ -46,7 +53,8 @@ Windows is the primary platform; macOS and Linux build from the same sources.
 | S | Screenshot |
 | F | Fullscreen |
 | M | Movie Audio Mode |
-| L | Playlist sidebar |
+| L | Sidebar |
+| Menu button | Speed, Movie Audio Mode, frame step, stop, settings |
 | PgUp / PgDn | Previous / next chapter |
 | Ctrl+O | Open file |
 | Esc | Leave fullscreen |
@@ -128,6 +136,21 @@ iscc /DBuildDir=..\build\Release RePlayer.iss
 Output: `installer\output\RePlayerSetup.exe` — bundles dependencies, registers
 file associations, creates shortcuts and supports uninstall.
 
+## Releases
+
+Pushing a version tag builds both packages and publishes them as a GitHub
+Release, which is the page people download from:
+
+```bash
+git tag v1.0.0
+git push origin v1.0.0
+```
+
+`.github/workflows/release.yml` builds `RePlayerSetup.exe` on windows-latest
+and `RePlayer-macos.dmg` on macos-latest, runs the test suite, and attaches
+both to the release. Neither package is code-signed, so first-run OS warnings
+are expected.
+
 ## Architecture
 
 ```
@@ -137,7 +160,7 @@ Application (composition root, dependency injection)
 ├── PlaylistManager  QAbstractListModel + QFileSystemWatcher
 ├── SubtitleManager / AudioManager / TtsManager / ThemeManager / Settings
 ├── NativeWindow     per-platform window chrome, drag and resize
-└── MainWindow       TitleBar + VideoWidget + PlaylistSidebar + ControlBar
+└── MainWindow       TitleBar + VideoWidget + Sidebar + ControlBar
 ```
 
 Rules: RAII, smart pointers, no global mutable state, and all mpv access goes

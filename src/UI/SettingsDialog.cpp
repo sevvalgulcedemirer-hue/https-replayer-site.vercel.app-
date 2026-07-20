@@ -183,6 +183,15 @@ QWidget *SettingsDialog::buildSubtitleTab()
             m_subtitles, &SubtitleManager::setOutlineSize);
     form->addRow(tr("Outline"), outline);
 
+    auto *shadow = new QDoubleSpinBox(page);
+    shadow->setRange(0.0, 10.0);
+    shadow->setSingleStep(0.5);
+    shadow->setValue(m_subtitles->shadowOffset());
+    shadow->setToolTip(tr("0 disables the drop shadow."));
+    connect(shadow, &QDoubleSpinBox::valueChanged,
+            m_subtitles, &SubtitleManager::setShadowOffset);
+    form->addRow(tr("Shadow"), shadow);
+
     auto *delay = new QDoubleSpinBox(page);
     delay->setRange(-60.0, 60.0);
     delay->setSingleStep(0.1);

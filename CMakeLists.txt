@@ -83,8 +83,8 @@ set(REPLAYER_SOURCES
     src/UI/ControlBar.cpp
     src/UI/SeekBar.h
     src/UI/SeekBar.cpp
-    src/UI/PlaylistSidebar.h
-    src/UI/PlaylistSidebar.cpp
+    src/UI/Sidebar.h
+    src/UI/Sidebar.cpp
     src/UI/SettingsDialog.h
     src/UI/SettingsDialog.cpp
 

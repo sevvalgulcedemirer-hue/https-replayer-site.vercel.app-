@@ -43,13 +43,13 @@ int Application::run()
     // --- Composition root -------------------------------------------------
     m_settings = std::make_unique<Settings>();
     m_theme = std::make_unique<ThemeManager>(m_settings.get());
+    m_theme->apply();
+
     m_engine = std::make_unique<PlaybackEngine>(m_settings.get());
     m_playlist = std::make_unique<PlaylistManager>();
     m_subtitles = std::make_unique<SubtitleManager>(m_engine.get(), m_settings.get());
     m_audio = std::make_unique<AudioManager>(m_engine.get(), m_settings.get());
     m_tts = std::make_unique<TtsManager>(m_engine.get(), m_settings.get());
-
-    m_theme->apply();
 
     m_window = std::make_unique<MainWindow>(
         m_engine.get(),

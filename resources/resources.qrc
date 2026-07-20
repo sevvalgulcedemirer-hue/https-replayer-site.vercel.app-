@@ -1,6 +1,8 @@
 <RCC>
     <qresource prefix="/icons">
         <file alias="app.svg">icons/app.svg</file>
+        <file alias="chevron-left.svg">icons/chevron-left.svg</file>
+        <file alias="chevron-right.svg">icons/chevron-right.svg</file>
         <file alias="close.svg">icons/close.svg</file>
         <file alias="frame-back.svg">icons/frame-back.svg</file>
         <file alias="frame-forward.svg">icons/frame-forward.svg</file>
@@ -20,5 +22,13 @@
         <file alias="subtitle.svg">icons/subtitle.svg</file>
         <file alias="volume.svg">icons/volume.svg</file>
         <file alias="volume-mute.svg">icons/volume-mute.svg</file>
+        <file alias="back.svg">icons/back.svg</file>
+        <file alias="forward-10.svg">icons/forward-10.svg</file>
+        <file alias="menu.svg">icons/menu.svg</file>
+        <file alias="pause-circle.svg">icons/pause-circle.svg</file>
+        <file alias="play-circle.svg">icons/play-circle.svg</file>
+        <file alias="replay-10.svg">icons/replay-10.svg</file>
+        <file alias="skip-next.svg">icons/skip-next.svg</file>
+        <file alias="skip-prev.svg">icons/skip-prev.svg</file>
     </qresource>
 </RCC>

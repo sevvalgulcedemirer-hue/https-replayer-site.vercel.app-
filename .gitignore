@@ -6,3 +6,6 @@ installer/output/
 .DS_Store
 CMakeUserPresets.json
 *.user
+
+# The distributable disk image is built, not committed
+web/*.dmg

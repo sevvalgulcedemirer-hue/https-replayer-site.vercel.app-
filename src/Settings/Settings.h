@@ -37,9 +37,19 @@ public:
     QString screenshotFormat() const; // "png" | "jpg"
     void setScreenshotFormat(const QString &format);
 
+    // Media library ---------------------------------------------------------
     QStringList recentFiles() const;
     void addRecentFile(const QString &path);
     void clearRecentFiles();
+
+    /** Pinned files, kept in pin order and never evicted by the recent cap. */
+    QStringList favorites() const;
+    bool isFavorite(const QString &path) const;
+    void setFavorite(const QString &path, bool favorite);
+
+    /** Last playback position per file, so a title resumes where it stopped. */
+    double watchPosition(const QString &path) const;
+    void setWatchPosition(const QString &path, double seconds);
 
 signals:
     void changed(const QString &key);

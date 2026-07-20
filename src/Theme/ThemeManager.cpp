@@ -77,6 +77,21 @@ QPushButton:checked, QToolButton:checked {
     color: %3;
 }
 
+/* Previous/next arrows floating over the video edges. They sit on picture
+   content, so they carry their own dim backing instead of relying on the
+   panel colour. */
+QToolButton#navButton {
+    background-color: rgba(0, 0, 0, 0.45);
+    border-radius: 26px;
+    padding: 0;
+}
+QToolButton#navButton:hover {
+    background-color: rgba(0, 0, 0, 0.70);
+}
+QToolButton#navButton:pressed {
+    background-color: %3;
+}
+
 QPushButton#accentButton {
     background-color: %3;
     color: #000000;
@@ -199,7 +214,23 @@ QToolTip {
     padding: 4px 8px;
 }
 
-QLabel#timeLabel { color: #BBBBBB; }
+/* Time readouts flank the seek bar; a fixed width stops the slider from
+   twitching as the digits change. */
+QLabel#timeLabel {
+    color: #9A9A9A;
+    font-size: 12px;
+    min-width: 46px;
+}
+
+/* Title-bar back chevron. */
+QToolButton#backButton {
+    border-radius: 6px;
+}
+
+/* Movie Audio Mode tints the volume icon rather than adding another button. */
+QToolButton[movieAudio="true"] {
+    background-color: rgba(0, 255, 102, 0.16);
+}
 QLabel#titleLabel { font-weight: 600; }
 QLabel#hintLabel { color: #888888; }
 )")

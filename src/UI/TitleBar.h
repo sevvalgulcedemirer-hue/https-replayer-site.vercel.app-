@@ -2,12 +2,12 @@
 
 #include <QWidget>
 
-class QLabel;
 class QToolButton;
 
 /**
- * Custom title bar for the borderless main window: app title on the left,
- * minimize / maximize / close on the right.
+ * Custom title bar for the borderless main window: a back chevron on the
+ * left, minimize / maximize / close on the right. The design carries no
+ * title text - the file name shows in the window/taskbar entry instead.
  *
  * Dragging is delegated to the platform. On Windows that happens through
  * WM_NCHITTEST in MainWindow (so Aero Snap keeps working); elsewhere this
@@ -23,6 +23,8 @@ public:
     void setTitle(const QString &title);
 
 signals:
+    /** The back chevron: opens the library so another file can be picked. */
+    void backClicked();
     void minimizeClicked();
     void maximizeClicked();
     void closeClicked();
@@ -31,6 +33,4 @@ protected:
     void mousePressEvent(QMouseEvent *event) override;
     void mouseDoubleClickEvent(QMouseEvent *event) override;
 
-private:
-    QLabel *m_titleLabel = nullptr;
 };

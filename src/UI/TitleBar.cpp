@@ -28,17 +28,19 @@ TitleBar::TitleBar(QWidget *parent)
     setFixedHeight(36);
 
     auto *layout = new QHBoxLayout(this);
-    layout->setContentsMargins(12, 0, 0, 0);
+    layout->setContentsMargins(6, 0, 0, 0);
     layout->setSpacing(0);
 
-    auto *appIcon = new QLabel(this);
-    appIcon->setPixmap(QIcon(QStringLiteral(":/icons/app.svg")).pixmap(18, 18));
-    layout->addWidget(appIcon);
-    layout->addSpacing(8);
-
-    m_titleLabel = new QLabel(QStringLiteral("RePlayer"), this);
-    m_titleLabel->setObjectName(QStringLiteral("titleLabel"));
-    layout->addWidget(m_titleLabel);
+    auto *back = new QToolButton(this);
+    back->setObjectName(QStringLiteral("backButton"));
+    back->setIcon(QIcon(QStringLiteral(":/icons/back.svg")));
+    back->setIconSize(QSize(20, 20));
+    back->setFixedSize(40, 32);
+    back->setToolTip(tr("Library"));
+    back->setCursor(Qt::PointingHandCursor);
+    back->setAutoRaise(true);
+    connect(back, &QToolButton::clicked, this, &TitleBar::backClicked);
+    layout->addWidget(back);
 
     layout->addStretch();
 
@@ -59,7 +61,10 @@ TitleBar::TitleBar(QWidget *parent)
 
 void TitleBar::setTitle(const QString &title)
 {
-    m_titleLabel->setText(title.isEmpty() ? QStringLiteral("RePlayer") : title);
+    // No title text in this design; the name goes to the window itself so the
+    // taskbar / app switcher still shows what is playing.
+    if (QWidget *top = window())
+        top->setWindowTitle(title.isEmpty() ? QStringLiteral("RePlayer") : title);
 }
 
 void TitleBar::mousePressEvent(QMouseEvent *event)

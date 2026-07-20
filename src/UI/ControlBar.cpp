@@ -2,141 +2,131 @@
 
 #include "SeekBar.h"
 
-#include <QComboBox>
 #include <QHBoxLayout>
 #include <QLabel>
-#include <QLineEdit>
+#include <QMenu>
 #include <QSlider>
+#include <QStyle>
 #include <QToolButton>
 #include <QVBoxLayout>
+#include <QWidgetAction>
 
 namespace {
 constexpr int kSeekResolution = 100000;
+constexpr int kSkipSeconds = 10;
 }
 
 ControlBar::ControlBar(QWidget *parent)
     : QWidget(parent)
 {
     setObjectName(QStringLiteral("controlBar"));
-    setFixedHeight(92);
+    setFixedHeight(104);
 
     auto *root = new QVBoxLayout(this);
-    root->setContentsMargins(14, 8, 14, 8);
-    root->setSpacing(6);
+    root->setContentsMargins(20, 6, 20, 10);
+    root->setSpacing(10);
 
-    // --- Seek bar ---------------------------------------------------------
+    // --- Seek row: elapsed | slider | total -------------------------------
+    auto *seekRow = new QHBoxLayout;
+    seekRow->setSpacing(14);
+
+    m_elapsedLabel = new QLabel(QStringLiteral("00:00"), this);
+    m_elapsedLabel->setObjectName(QStringLiteral("timeLabel"));
+    seekRow->addWidget(m_elapsedLabel);
+
     m_seekBar = new SeekBar(this);
     m_seekBar->setRange(0, kSeekResolution);
     connect(m_seekBar, &SeekBar::seekRequested, this, [this](int value) {
-        if (m_duration > 0.0) {
-            const double seconds = m_duration * value / kSeekResolution;
-            emit seekRequested(seconds);
-        }
+        if (m_duration > 0.0)
+            emit seekRequested(m_duration * value / kSeekResolution);
     });
-    root->addWidget(m_seekBar);
+    seekRow->addWidget(m_seekBar, 1);
 
-    // --- Buttons row ------------------------------------------------------
+    m_totalLabel = new QLabel(QStringLiteral("00:00"), this);
+    m_totalLabel->setObjectName(QStringLiteral("timeLabel"));
+    seekRow->addWidget(m_totalLabel);
+
+    root->addLayout(seekRow);
+
+    // --- Button row: [menu shot] ... [transport] ... [subs vol full] ------
     auto *row = new QHBoxLayout;
-    row->setSpacing(4);
+    row->setSpacing(8);
 
-    auto *prev = makeButton(QStringLiteral("prev"), tr("Previous file (P)"));
+    auto *menu = makeButton(QStringLiteral("menu"), tr("Menu"));
+    connect(menu, &QToolButton::clicked, this, [this, menu] {
+        emit menuRequested(menu->mapToGlobal(menu->rect().bottomLeft()));
+    });
+    row->addWidget(menu);
+
+    auto *shot = makeButton(QStringLiteral("screenshot"), tr("Screenshot (S)"));
+    connect(shot, &QToolButton::clicked, this, &ControlBar::screenshotClicked);
+    row->addWidget(shot);
+
+    row->addStretch(1);
+
+    auto *prev = makeButton(QStringLiteral("skip-prev"), tr("Previous file (P)"));
     connect(prev, &QToolButton::clicked, this, &ControlBar::previousClicked);
     row->addWidget(prev);
 
-    auto *frameBack = makeButton(QStringLiteral("frame-back"),
-                                 tr("Frame step backward (,)"));
-    connect(frameBack, &QToolButton::clicked, this, &ControlBar::frameBackClicked);
-    row->addWidget(frameBack);
+    auto *back10 = makeButton(QStringLiteral("replay-10"),
+                              tr("Back %1 seconds").arg(kSkipSeconds));
+    connect(back10, &QToolButton::clicked, this, &ControlBar::seekBackClicked);
+    row->addWidget(back10);
 
-    m_playButton = makeButton(QStringLiteral("play"), tr("Play / Pause (Space)"));
-    m_playButton->setIconSize(QSize(28, 28));
+    // The play button is the visual anchor of the bar, so it is larger and
+    // carries its own outlined circle.
+    m_playButton = makeButton(QStringLiteral("play-circle"),
+                              tr("Play / Pause (Space)"), 44);
     connect(m_playButton, &QToolButton::clicked, this, &ControlBar::playPauseClicked);
+    row->addSpacing(6);
     row->addWidget(m_playButton);
+    row->addSpacing(6);
 
-    auto *frameFwd = makeButton(QStringLiteral("frame-forward"),
-                                tr("Frame step forward (.)"));
-    connect(frameFwd, &QToolButton::clicked, this, &ControlBar::frameForwardClicked);
-    row->addWidget(frameFwd);
+    auto *fwd10 = makeButton(QStringLiteral("forward-10"),
+                             tr("Forward %1 seconds").arg(kSkipSeconds));
+    connect(fwd10, &QToolButton::clicked, this, &ControlBar::seekForwardClicked);
+    row->addWidget(fwd10);
 
-    auto *next = makeButton(QStringLiteral("next"), tr("Next file (N)"));
+    auto *next = makeButton(QStringLiteral("skip-next"), tr("Next file (N)"));
     connect(next, &QToolButton::clicked, this, &ControlBar::nextClicked);
     row->addWidget(next);
 
-    auto *stop = makeButton(QStringLiteral("stop"), tr("Stop"));
-    connect(stop, &QToolButton::clicked, this, &ControlBar::stopClicked);
-    row->addWidget(stop);
-
-    m_timeLabel = new QLabel(QStringLiteral("00:00 / 00:00"), this);
-    m_timeLabel->setObjectName(QStringLiteral("timeLabel"));
-    row->addSpacing(10);
-    row->addWidget(m_timeLabel);
-
-    row->addStretch();
-
-    // --- Right cluster ----------------------------------------------------
-    m_muteButton = makeButton(QStringLiteral("volume"), tr("Mute"));
-    connect(m_muteButton, &QToolButton::clicked, this, &ControlBar::muteToggled);
-    row->addWidget(m_muteButton);
-
-    m_volumeSlider = new QSlider(Qt::Horizontal, this);
-    m_volumeSlider->setRange(0, 125);
-    m_volumeSlider->setValue(100);
-    m_volumeSlider->setFixedWidth(110);
-    m_volumeSlider->setToolTip(tr("Volume (0-125%)"));
-    connect(m_volumeSlider, &QSlider::valueChanged,
-            this, &ControlBar::volumeRequested);
-    row->addWidget(m_volumeSlider);
-
-    m_speedCombo = new QComboBox(this);
-    m_speedCombo->setEditable(true);
-    m_speedCombo->setFixedWidth(84);
-    m_speedCombo->setToolTip(tr("Playback speed"));
-    const QList<double> speeds = {0.1, 0.25, 0.5, 0.75, 1.0, 1.25, 1.5,
-                                  2.0, 3.0, 4.0, 5.0, 10.0};
-    for (double s : speeds)
-        m_speedCombo->addItem(QStringLiteral("%1x").arg(s), s);
-    m_speedCombo->setCurrentIndex(4); // 1x
-    connect(m_speedCombo, &QComboBox::activated, this, [this](int index) {
-        emit speedRequested(m_speedCombo->itemData(index).toDouble());
-    });
-    connect(m_speedCombo->lineEdit(), &QLineEdit::returnPressed, this, [this] {
-        QString text = m_speedCombo->currentText();
-        text.remove(QLatin1Char('x'));
-        bool ok = false;
-        const double v = text.toDouble(&ok);
-        if (ok)
-            emit speedRequested(v);
-    });
-    row->addWidget(m_speedCombo);
-
-    row->addSpacing(8);
-
-    m_movieAudioButton = makeButton(QStringLiteral("movie-audio"),
-                                    tr("Movie Audio Mode (M)"), true);
-    connect(m_movieAudioButton, &QToolButton::clicked,
-            this, &ControlBar::movieAudioToggled);
-    row->addWidget(m_movieAudioButton);
+    row->addStretch(1);
 
     auto *subtitle = makeButton(QStringLiteral("subtitle"), tr("Subtitles"));
     connect(subtitle, &QToolButton::clicked, this, &ControlBar::subtitleClicked);
     row->addWidget(subtitle);
 
-    auto *screenshot = makeButton(QStringLiteral("screenshot"),
-                                  tr("Screenshot (S)"));
-    connect(screenshot, &QToolButton::clicked, this, &ControlBar::screenshotClicked);
-    row->addWidget(screenshot);
+    // Volume: the bar only shows an icon; the slider lives in a popup so the
+    // layout stays as sparse as the reference design.
+    m_volumeButton = makeButton(QStringLiteral("volume"), tr("Volume"));
+    m_volumeSlider = new QSlider(Qt::Horizontal, this);
+    m_volumeSlider->setRange(0, 125);
+    m_volumeSlider->setValue(100);
+    m_volumeSlider->setFixedWidth(150);
+    connect(m_volumeSlider, &QSlider::valueChanged,
+            this, &ControlBar::volumeRequested);
 
-    auto *playlist = makeButton(QStringLiteral("playlist"),
-                                tr("Playlist sidebar (L)"));
-    connect(playlist, &QToolButton::clicked, this, &ControlBar::playlistToggled);
-    row->addWidget(playlist);
+    auto *volumeMenu = new QMenu(this);
+    auto *sliderHost = new QWidget(volumeMenu);
+    auto *sliderLayout = new QHBoxLayout(sliderHost);
+    sliderLayout->setContentsMargins(12, 8, 12, 8);
+    sliderLayout->addWidget(m_volumeSlider);
+    auto *sliderAction = new QWidgetAction(volumeMenu);
+    sliderAction->setDefaultWidget(sliderHost);
+    volumeMenu->addAction(sliderAction);
+    volumeMenu->addSeparator();
+    QAction *muteAction = volumeMenu->addAction(tr("Mute"));
+    connect(muteAction, &QAction::triggered, this, &ControlBar::muteToggled);
 
-    auto *settings = makeButton(QStringLiteral("settings"), tr("Settings"));
-    connect(settings, &QToolButton::clicked, this, &ControlBar::settingsClicked);
-    row->addWidget(settings);
+    connect(m_volumeButton, &QToolButton::clicked, this, [this, volumeMenu, muteAction] {
+        muteAction->setText(m_muted ? tr("Unmute") : tr("Mute"));
+        volumeMenu->exec(m_volumeButton->mapToGlobal(
+            QPoint(0, -volumeMenu->sizeHint().height())));
+    });
+    row->addWidget(m_volumeButton);
 
-    m_fullscreenButton = makeButton(QStringLiteral("fullscreen"),
-                                    tr("Fullscreen (F)"));
+    m_fullscreenButton = makeButton(QStringLiteral("fullscreen"), tr("Fullscreen (F)"));
     connect(m_fullscreenButton, &QToolButton::clicked,
             this, &ControlBar::fullscreenToggled);
     row->addWidget(m_fullscreenButton);
@@ -145,15 +135,15 @@ ControlBar::ControlBar(QWidget *parent)
 }
 
 QToolButton *ControlBar::makeButton(const QString &iconName,
-                                    const QString &tooltip, bool checkable)
+                                    const QString &tooltip, int size)
 {
     auto *button = new QToolButton(this);
     button->setIcon(QIcon(QStringLiteral(":/icons/%1.svg").arg(iconName)));
-    button->setIconSize(QSize(20, 20));
+    button->setIconSize(QSize(size, size));
     button->setToolTip(tooltip);
-    button->setCheckable(checkable);
     button->setCursor(Qt::PointingHandCursor);
     button->setAutoRaise(true);
+    button->setFocusPolicy(Qt::NoFocus);
     return button;
 }
 
@@ -177,8 +167,8 @@ QString ControlBar::formatTime(double seconds)
 
 void ControlBar::setPaused(bool paused)
 {
-    m_playButton->setIcon(QIcon(paused ? QStringLiteral(":/icons/play.svg")
-                                       : QStringLiteral(":/icons/pause.svg")));
+    m_playButton->setIcon(QIcon(paused ? QStringLiteral(":/icons/play-circle.svg")
+                                       : QStringLiteral(":/icons/pause-circle.svg")));
 }
 
 void ControlBar::setPosition(double seconds)
@@ -190,13 +180,13 @@ void ControlBar::setPosition(double seconds)
         QSignalBlocker blocker(m_seekBar);
         m_seekBar->setValue(value);
     }
-    m_timeLabel->setText(formatTime(m_position) + QStringLiteral(" / ")
-                         + formatTime(m_duration));
+    m_elapsedLabel->setText(formatTime(m_position));
 }
 
 void ControlBar::setDuration(double seconds)
 {
     m_duration = seconds;
+    m_totalLabel->setText(formatTime(seconds));
     setPosition(m_position);
 }
 
@@ -208,19 +198,25 @@ void ControlBar::setVolume(int volume)
 
 void ControlBar::setMuted(bool muted)
 {
-    m_muteButton->setIcon(QIcon(muted ? QStringLiteral(":/icons/volume-mute.svg")
-                                      : QStringLiteral(":/icons/volume.svg")));
+    m_muted = muted;
+    m_volumeButton->setIcon(QIcon(muted ? QStringLiteral(":/icons/volume-mute.svg")
+                                        : QStringLiteral(":/icons/volume.svg")));
 }
 
 void ControlBar::setSpeed(double speed)
 {
-    QSignalBlocker blocker(m_speedCombo);
-    m_speedCombo->setCurrentText(QStringLiteral("%1x").arg(speed));
+    // Speed lives in the menu now; the bar only reflects it in the tooltip.
+    m_playButton->setToolTip(qFuzzyCompare(speed, 1.0)
+        ? tr("Play / Pause (Space)")
+        : tr("Play / Pause (Space) - %1x").arg(speed));
 }
 
 void ControlBar::setMovieAudioActive(bool active)
 {
-    m_movieAudioButton->setChecked(active);
+    m_volumeButton->setProperty("movieAudio", active);
+    // A dynamic property only takes effect once the style is re-polished.
+    m_volumeButton->style()->unpolish(m_volumeButton);
+    m_volumeButton->style()->polish(m_volumeButton);
 }
 
 void ControlBar::setFullscreenActive(bool active)
